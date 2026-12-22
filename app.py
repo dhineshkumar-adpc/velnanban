@@ -172,7 +172,7 @@ class Core:
                 errors.append(f"{label}: {ex}")
         out = [i for i in out if i["name"] in self.symbols()]
         with self.lock:
-            self.indexes, self.updated, self.error = out, f"{now:%H:%M:%S} · {getattr(self, 'source', 'demo')}", "; ".join(errors)[:200]
+            self.indexes, self.updated, self.error = out, f"{now:%H:%M:%S} · {'demo' if self.demo else getattr(self, 'source', 'data வரவில்லை')}", "; ".join(errors)[:200]
         if speak and market and not self.queue and time.time() - self.quiet_since > 1200:
             mood, text = B.random.choice(B.IDLE_TALK)
             self.say(mood, text.format(name=self.name))
