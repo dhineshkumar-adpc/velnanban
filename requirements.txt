@@ -1,0 +1,11 @@
+numpy
+pandas
+yfinance
+pywebview
+pystray
+pillow
+edge-tts
+tzdata
+sounddevice
+SpeechRecognition
+kiteconnect
