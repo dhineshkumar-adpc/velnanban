@@ -49,8 +49,10 @@ def apply(cfg):
 
 
 def windows(cfg, at_startup):
-    """(main window காட்டவா, pet காட்டவா)."""
+    """(main window காட்டவா, pet காட்டவா). இரண்டும் ஒரே நேரத்துல காட்டக்கூடாது."""
     if not at_startup:
         return True, False
-    pet = bool(cfg["autorun_pet"])
-    return bool(cfg["autorun_app"]) or not pet, pet
+    app_on, pet_on = bool(cfg["autorun_app"]), bool(cfg["autorun_pet"])
+    if app_on:
+        return True, False      # App autorun இருந்தா main window மட்டும்; pet அதுக்குள்ளயே இருக்கே
+    return False, pet_on        # App off, Pet on -> floating pet மட்டும்
