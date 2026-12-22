@@ -12,6 +12,7 @@ import lock as L
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 PORT, TOKEN = 8756, secrets.token_hex(16)
 VOICE = "ta-IN-ValluvarNeural"
+PET_W, PET_H, PET_KEY = 220, 270, "#010203"     # PET_KEY = pet.html background
 AUDIO = Path(tempfile.gettempdir()) / "vel_voice"
 AUDIO.mkdir(exist_ok=True)
 
@@ -403,6 +404,16 @@ def num(x):
     return None if x is None or x != x else round(float(x), 2)
 
 
+def cut_out(window):
+    """Windows: PET_KEY நிற pixel எல்லாம் கண்ணுக்குத் தெரியாது, அதனால் pet-ஐ சுற்றி box இல்லை."""
+    if sys.platform != "win32":
+        return
+    from System.Drawing import ColorTranslator
+    form = window.native
+    form.BackColor = form.TransparencyKey = ColorTranslator.FromHtml(PET_KEY)
+    form.ShowInTaskbar = False
+
+
 def serve(core, port=PORT):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -532,8 +543,16 @@ def main():
     core.front = "main" if show_main else "pet"
     win = webview.create_window("வேல் நண்பன்", url, width=1280, height=780, min_size=(900, 600), background_color="#0a0b0d",
                                 hidden=not show_main)
-    pet = webview.create_window("Pet", url + "/pet", width=300, height=340, x=40, y=60, frameless=True,
-                                on_top=True, easy_drag=True, hidden=not show_pet, transparent=True)
+    # transparent=True வேண்டாம்: pywebview அந்த window-ஐ hidden-ஆக இருந்தாலும் load ஆகும்போது காட்டிவிடும்
+    try:                            # screen-இன் வலது கீழ் மூலை
+        screen = webview.screens[0]
+        x, y = screen.width - PET_W - 16, screen.height - PET_H - 56
+    except Exception:
+        x, y = 40, 60
+    pet = webview.create_window("Pet", url + "/pet", width=PET_W, height=PET_H, min_size=(PET_W, PET_H), x=x, y=y,
+                                frameless=True, shadow=False, on_top=True, easy_drag=True, hidden=not show_pet,
+                                background_color=PET_KEY)
+    pet.events.before_show += lambda: cut_out(pet)
     quitting = threading.Event()
 
     def show():

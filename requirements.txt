@@ -1,7 +1,7 @@
 numpy
 pandas
 yfinance
-pywebview
+pywebview>=6.0
 pystray
 pillow
 edge-tts
