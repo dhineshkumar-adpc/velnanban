@@ -103,7 +103,7 @@ for a, p, shown in ((True, False, (True, False)), (False, True, (False, True)), 
     assert not (a or p) or reg["VelNanban"].endswith("--startup")
 sys.platform = real
 S.FILE.write_text("{bad", encoding="utf-8")
-assert S.load()["autorun_app"] is False and S.FILE.read_text() == "{bad"
+assert S.load()["autorun_app"] is False and S.FILE.read_text(encoding="utf-8") == "{bad"
 
 srv = app.serve(c, 0); base = f"http://127.0.0.1:{srv.server_port}"
 def post(body):
@@ -127,7 +127,7 @@ c.step(); assert not c.error, c.error
 assert [i["name"] for i in c.indexes] == ["NIFTY 50", "SENSEX", "RELIANCE"]
 assert c.set_password("12")["note"]
 code = c.set_password("vel123")["code"]
-assert "vel123" not in S.FILE.read_text() and code not in S.FILE.read_text()
+assert "vel123" not in S.FILE.read_text(encoding="utf-8") and code not in S.FILE.read_text(encoding="utf-8")
 assert c.set_password("other1", "wrong")["note"]
 c2 = app.Core(demo=True)
 assert c2.locked and "RELIANCE" in c2.symbols() and c2.snapshot()["indexes"] == [] and c2.snapshot()["stocks"] == []
