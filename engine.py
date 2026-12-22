@@ -451,7 +451,7 @@ def analyse_patterns(name, raw, now, b):
 
     closed = b[["Open", "High", "Low", "Close"]]
     last_t = closed.index[-1]
-    for pat, s in candle_patterns(closed):
+    for pat, s in (candle_patterns(closed) if last_t.date() == now.date() else []):
         lines.append((kind[s], f"Candle: <b>{pat}</b> · {word[s]} {fit(s)}"))
         says.append(((name, pat, last_t), f"{who}. {pat} candle வந்துள்ளது. {word[s]}. {fit(s)}."))
 
@@ -482,7 +482,9 @@ def state(name, raw, now):
     day = now.date()
     today, before = raw[raw.index.date == day], raw[raw.index.date < day]
     if today.empty or before.empty:
-        s["text"] = "இன்றைய data இன்னும் வரவில்லை."
+        if len(before):
+            s["price"] = before.Close.iloc[-1]      # market மூடியிருந்தால் கடைசி close
+        s["text"] = "இன்றைய data இன்னும் வரவில்லை. காட்டுவது கடைசி close விலை."
         return s
     prev_close, ltp = before.Close.iloc[-1], today.Close.iloc[-1]
     gap = (today.Open.iloc[0] - prev_close) / prev_close * 100
@@ -525,7 +527,7 @@ def state(name, raw, now):
                 s["say"] = f"{who}. இப்போ {side} எடுக்கலாம். ஸ்டாப் லாஸ் {p['sl']:.0f}. இலக்கு {p['target']:.0f}."
             else:
                 s.update(title="விலை தாண்டிவிட்டது", text="துரத்தி வாங்க வேண்டாம்.")
-            s["say"] = f"{who}. விலை தாண்டிவிட்டது. துரத்த வேண்டாம்."
+                s["say"] = f"{who}. விலை தாண்டிவிட்டது. துரத்த வேண்டாம்."
         else:
             s.update(title=f"{side} டிரேட் வரப்போகிறது",
                      text=f"விலை {p['entry']:,.1f} {word} போனால் மட்டும் எடுங்கள்.")
@@ -553,8 +555,8 @@ def state(name, raw, now):
     if last.startswith("EXIT"):
         reason = next(v for k, v in REASON.items() if k in last)
         s["note"] += f" · கடைசி: {reason}"
-        if not p:
-            s["say"] = f"{who}. {reason}. வெளியேறுங்கள்." + (" " + s["say"] if s["say"] else "")
+        if not p and not s["say"]:
+            s["say"] = f"{who}. {reason}. வெளியேறுங்கள்."
     return s
 
 

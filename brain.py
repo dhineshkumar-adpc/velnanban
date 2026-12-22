@@ -1,5 +1,5 @@
 """நண்பன் பேச்சு, emotion, demo data, idle detection."""
-import ctypes, datetime as dt, sys
+import ctypes, datetime as dt, re, sys
 import numpy as np
 import pandas as pd
 import engine as E
@@ -123,10 +123,63 @@ def casual(mood, text):
     return random.choice(OPENERS.get(mood, [""])) + text
 
 
+WORDS = dict(sl=("stop loss", "stoploss", "sl ", "ஸ்டாப்"), entry=("entry", "என்ட்ரி", "நுழை"),
+             target=("target", "டார்கெட்", "இலக்கு"), level=("support", "resistance", "level", "சப்போர்ட்", "ரெசிஸ்டன்ஸ்"),
+             rsi=("rsi", "momentum"), price=("price", "vilai", "rate", "விலை", "evlo irukku"),
+             trade=("trade", "ட்ரேட்", "signal", "சிக்னல்", "call", "put", "கால்", "புட்", "edukkalama", "vaangalama"),
+             all=("analysis", "அலசல்", "market", "மார்க்கெட்", "trend", "nifty", "நிஃப்டி", "sensex", "சென்செக்ஸ்", "eppadi", "epdi", "எப்படி"))
+
+
+def data_reply(t, indexes):
+    """கேட்டதை மட்டும், app-ல் உள்ள data-வில் இருந்து. Data கேள்வி இல்லை என்றால் None."""
+    t = f" {t} "
+    named = [i for i in indexes if i["name"].lower() in t or E.NAMES[i["name"]].lower() in t
+             or (i["name"] == "NIFTY 50" and "nifty" in t)]
+    asked = {k for k, words in WORDS.items() if any(w in t for w in words) or (k == "sl" and re.search(r"\bsl\b", t))}
+    if not asked or (not named and "எப்படி இருக்க" in t) or (not named and ("epdi iruka" in t or "eppadi iruka" in t)):
+        return None
+    if not indexes:
+        return "இன்னும் data வரலடா. கொஞ்சம் பொறு."
+    out = []
+    for i in named or indexes:
+        if i["price"] is None:
+            out.append(f"{E.NAMES[i['name']]}: data இல்லடா.")
+            continue
+        stale = i["title"] == "Data பழையது" or "இன்னும் வரவில்லை" in i.get("text", "")
+        who = E.NAMES[i["name"]]
+        part = [f"{who} {'கடைசி விலை' if stale else 'இப்போ'} {i['price']:.0f}."]
+        lv, adv = i.get("levels"), None if stale else i.get("adv")
+        want = asked - {"all", "price"}
+        if stale and asked != {"price"}:
+            part.append("Live data இல்ல, அதனால signal சொல்ல முடியாது.")
+        elif asked != {"price"}:
+            if not want or "trade" in want:
+                part.append(f"{i['title']}.")
+            if want & {"sl", "entry", "target", "trade"} or not want:
+                if lv:
+                    part.append(f"என்ட்ரி {lv[0]:.0f}, ஸ்டாப் லாஸ் {lv[1]:.0f}, டார்கெட் {lv[2]:.0f}.")
+                elif want:
+                    part.append("இப்போ trade setup இல்ல, அதனால entry, stop loss, target இல்ல.")
+            if "rsi" in want:
+                part.append(f"RSI {adv['rsi']}." if adv else "RSI கணக்கிட data போதல.")
+            if "level" in want or not want:
+                if adv:
+                    part.append(f"Support {adv['support'] or 'இல்லை'}, resistance {adv['resist'] or 'இல்லை'}.")
+                elif want:
+                    part.append("Support resistance கணக்கிட data போதல.")
+            if not want and adv:
+                part.append(f"அலசல்: {adv['bias']}.")
+        out.append(" ".join(part))
+    return " ".join(out)
+
+
 def chat(text, name, indexes):
     """keyword வைத்து பதில். (AI model இல்லை.)"""
     t = text.lower()
     has = lambda *w: any(x in t for x in w)
+    if not any(w in t for w in ("loss aa", "loss ஆ", "நஷ்ட", "lost", "poch", "போச்சு", "all in", "recover")):
+        if reply := data_reply(t, indexes):
+            return "alert", reply
     if has("loss", "நஷ்ட", "lost", "poch", "போச்சு"):
         return "sad", f"புரியுதுடா {name}, கஷ்டமா தான் இருக்கும். இன்னைக்கு விட்டுடு. விட்டத உடனே பிடிக்க ஓடாத."
     if has("kovam", "கோவம்", "kaduppu", "கடுப்பு", "angry"):
@@ -135,18 +188,13 @@ def chat(text, name, indexes):
         return "angry", f"டேய் {name}! அந்த வேலை வேண்டாம். மொத்த காசையும் போடாத."
     if has("epdi iruka", "eppadi iruka", "எப்படி இருக்க") and not has("market", "மார்க்கெட்", "nifty", "நிஃப்டி", "sensex", "சென்செக்ஸ்", "trade", "ட்ரேட்"):
         return "happy", f"நான் செம்மயா இருக்கேன்டா! நீ எப்படி இருக்க {name}?"
-    if has("analysis", "signal", "சிக்னல்", "நிஃப்டி", "சென்செக்ஸ்", "market", "nifty", "sensex", "மார்க்கெட்", "trade", "ட்ரேட்", "eppadi", "எப்படி"):
-        if not indexes:
-            return "calm", "இன்னும் data வரலடா. கொஞ்சம் பொறு."
-        return "alert", " ".join(
-            f"{E.NAMES[i['name']]} {i['price']:.0f}ல இருக்கு. {i['title']}." + (f" என்ட்ரி {i['levels'][0]:.0f}, ஸ்டாப் லாஸ் {i['levels'][1]:.0f}, டார்கெட் {i['levels'][2]:.0f}." if i.get("levels") else "") + (f" அலசல்: {i['adv']['bias']}. Support {i['adv']['support'] or 'இல்லை'}, resistance {i['adv']['resist'] or 'இல்லை'}." if i.get("adv") and i["title"] != "Data பழையது" else "") for i in indexes if i["price"] is not None) or "data இல்லடா."
     if has("saptiya", "சாப்டியா", "saapt"):
         return "happy", f"நான் சிக்னல் தான்டா சாப்பிடறேன்! நீ சாப்டியா {name}?"
     if has("tired", "thookkam", "தூக்கம்", "bore", "போர்"):
         return "calm", "கொஞ்சம் எழுந்து நடடா. சிக்னல் வந்தா நான் கூப்பிடறேன்."
     if has("love", "thanks", "நன்றி", "super", "சூப்பர்"):
         return "love", f"நானும் தான்டா {name}! நீ பொறுமையா ட்ரேட் பண்ணா அதுவே எனக்கு சந்தோஷம்."
-    if has("hi", "hello", "ஹாய்", "vanakkam", "வணக்கம்"):
+    if re.search(r"\b(hi|hello)\b", t) or has("ஹாய்", "vanakkam", "வணக்கம்"):
         return "love", f"வாடா {name}! என்ன விஷயம்?"
     return "calm", "சரியா புரியலடா. மார்க்கெட் பத்தியா கேக்குற, இல்ல வேற ஏதாவதா?"
 

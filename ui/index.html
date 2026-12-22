@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="ta"><head><meta charset="utf-8"><title>வேல் நண்பன்</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0a0b0d;color:#f3f4f6;font:14px/1.45 "Nirmala UI","Noto Sans Tamil",system-ui,sans-serif;display:grid;grid-template-columns:200px 1fr 300px;height:100vh;overflow:hidden}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0a0b0d;color:#f3f4f6;font:14px/1.45 "Nirmala UI","Noto Sans Tamil",system-ui,sans-serif;display:grid;grid-template-columns:200px 1fr 300px;height:100vh;overflow:hidden}
 aside{background:linear-gradient(180deg,#171309,#0c0c0e);border-right:1px solid #3a2f10;padding:18px 12px;text-align:center}
 .logo{width:92px;height:120px;margin:0 auto}h1{font-size:17px;margin:6px 0 0;color:#f5b81f}#user{font-weight:700}
 nav button{display:block;width:100%;text-align:left;margin-top:8px}
@@ -140,7 +140,7 @@ function draw(s) {
   $("patterns").innerHTML = "<b>Pattern அலசல்</b>" + x.lines.map(([k, t]) => `<div class="${k}">• ${t}</div>`).join("");
   const a = x.title === "Data பழையது" ? null : x.adv;
   $("dot").style.left = (a ? 50 + a.score * 7 : 50) + "%";
-  $("abias").textContent = a ? a.bias : "Data போதவில்லை";
+  $("abias").textContent = a ? a.bias : "Market data வந்ததும் காட்டும்";
   $("adetail").textContent = a ? `${a.plan} · RSI ${a.rsi} · Support ${a.support ?? "—"} · Resistance ${a.resist ?? "—"} · ` + a.checks.map(([n, v]) => n + (v > 0 ? " ▲" : v < 0 ? " ▼" : " •")).join("  ") : "";
   chart(x.candles, x.signals);
   $("signals").innerHTML = x.signals.length ? x.signals.slice().reverse().map(q => `<div class="${q.side > 0 ? "call" : "put"}">${q.time} candle · ${q.side > 0 ? "CALL ▲" : "PUT ▼"} ${fmt(q.entry)} ${q.side > 0 ? "மேலே" : "கீழே"} · ${q.why} · ${q.score}/6</div>`).join("") : '<div class="mut">இன்னும் இல்லை</div>';

@@ -8,11 +8,11 @@ import kite as K
 import analysis as A
 import startup as S
 import lock as L
+import petwin
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 PORT, TOKEN = 8756, secrets.token_hex(16)
 VOICE = "ta-IN-ValluvarNeural"
-PET_W, PET_H, PET_KEY = 220, 270, "#010203"     # PET_KEY = pet.html background
 AUDIO = Path(tempfile.gettempdir()) / "vel_voice"
 AUDIO.mkdir(exist_ok=True)
 
@@ -130,7 +130,7 @@ class Core:
                 item = dict(name=label, kind=s["kind"], title=s["title"], text=s["text"], price=num(s["price"]),
                             levels=[num(x) for x in s["levels"]] if s["levels"] else None, note=s["note"],
                             lines=s["lines"], candles=[], change=None, trades=0, wins=0, losses=0, signals=[])
-                before = raw[raw.index.date < now.date()]
+                before = raw[raw.index.date < raw.index[-1].date()] if len(raw) else raw   # கடைசி data நாளுக்கு முந்தைய close
                 if len(before) and s["price"] is not None:
                     item["change"] = num((s["price"] / before.Close.iloc[-1] - 1) * 100)
                 if len(raw):
@@ -148,7 +148,7 @@ class Core:
                     item["candles"] = [[f"{t:%H:%M}", num(r.Open), num(r.High), num(r.Low), num(r.Close),
                                         num(r.ma50), num(r.st), num(r.sar)] for t, r in b.iloc[-60:].iterrows()]
                 if len(raw):
-                    item["note"] += f" · கடைசி data {raw.index[-1]:%H:%M}"
+                    item["note"] += (" · " if item["note"] else "") + f"கடைசி data {raw.index[-1]:%d/%m %H:%M}"
                 out.append(item)
                 if speak and market:
                     if o := B.opening_line(now, label, raw, self.done):
@@ -170,6 +170,10 @@ class Core:
                     elif spoken and self.said.get(label) != key and self.fresh((label, key), now):
                         self.said[label] = key
                         self.say(*spoken)
+                    if item["losses"] >= E.MAX_LOSSES and (label, "limit") not in self.heard:
+                        self.heard.add((label, "limit"))
+                        self.say("angry", f"டேய் {self.name}! {E.NAMES[label]}-ல இன்னைக்கு {item['losses']} ஸ்டாப் லாஸ். "
+                                          "இனி ட்ரேட் எடுக்காம இருக்கறது நல்லது.", True)
                     for k, text in s["psay"]:
                         if (label, k) not in self.heard:
                             self.heard.add((label, k))
@@ -404,16 +408,6 @@ def num(x):
     return None if x is None or x != x else round(float(x), 2)
 
 
-def cut_out(window):
-    """Windows: PET_KEY நிற pixel எல்லாம் கண்ணுக்குத் தெரியாது, அதனால் pet-ஐ சுற்றி box இல்லை."""
-    if sys.platform != "win32":
-        return
-    from System.Drawing import ColorTranslator
-    form = window.native
-    form.BackColor = form.TransparencyKey = ColorTranslator.FromHtml(PET_KEY)
-    form.ShowInTaskbar = False
-
-
 def serve(core, port=PORT):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -543,21 +537,35 @@ def main():
     core.front = "main" if show_main else "pet"
     win = webview.create_window("வேல் நண்பன்", url, width=1280, height=780, min_size=(900, 600), background_color="#0a0b0d",
                                 hidden=not show_main)
-    # transparent=True வேண்டாம்: pywebview அந்த window-ஐ hidden-ஆக இருந்தாலும் load ஆகும்போது காட்டிவிடும்
-    try:                            # screen-இன் வலது கீழ் மூலை
-        screen = webview.screens[0]
-        x, y = screen.width - PET_W - 16, screen.height - PET_H - 56
-    except Exception:
-        x, y = 40, 60
-    pet = webview.create_window("Pet", url + "/pet", width=PET_W, height=PET_H, min_size=(PET_W, PET_H), x=x, y=y,
-                                frameless=True, shadow=False, on_top=True, easy_drag=True, hidden=not show_pet,
-                                background_color=PET_KEY)
-    pet.events.before_show += lambda: cut_out(pet)
+    # இந்த window எப்போதும் மறைந்தே இருக்கும்: pet mode-ல் குரல் play பண்ண மட்டும். தெரியும் pet = petwin.py
+    voice = webview.create_window("Voice", url + "/pet", width=220, height=270, hidden=True)
+    pet = {}
+
+    def pet_visible(on):
+        if "set" in pet:
+            pet["set"](on)
+
+    def hush():
+        voice.evaluate_js("player && player.pause(); window.speechSynthesis && speechSynthesis.cancel()")
+
+    def make_pet():
+        if sys.platform == "win32":
+            pet["set"] = petwin.create(core, show, hush)
+            pet["set"](core.front == "pet")
+
+    def minimized():
+        core.front = "pet"
+        pet_visible(True)
+
+    def restored():
+        core.front = "main"
+        pet_visible(False)
+
     quitting = threading.Event()
 
     def show():
         core.front = "main"
-        pet.hide()
+        pet_visible(False)
         win.show()
         win.restore()
 
@@ -566,13 +574,14 @@ def main():
             return True
         core.front = "pet"
         core.locked = bool(core.cfg["lock"])     # மூடினால் lock
-        threading.Timer(0.1, lambda: (win.hide(), pet.show())).start()
+        threading.Timer(0.1, lambda: (win.hide(), pet_visible(True))).start()
         return False
 
     def quit_app(icon, _):
         quitting.set()
         icon.stop()
-        pet.destroy()
+        pet_visible(False)
+        voice.destroy()
         win.destroy()
 
     img = Image.open(ROOT / "ui" / "assets" / "icon.ico")
@@ -582,6 +591,10 @@ def main():
     core.show = show
     core.notify = lambda title, text: tray.notify(text, title) if tray.HAS_NOTIFICATION else None
     win.events.closing += closing
+    win.events.before_show += lambda: make_pet()
+    win.events.minimized += lambda: minimized()
+    win.events.restored += lambda: restored()
+    win.events.maximized += lambda: restored()      # maximized window திரும்ப வரும்போது
     tray.run_detached()
     webview.start()
 
