@@ -53,6 +53,6 @@ def windows(cfg, at_startup):
     if not at_startup:
         return True, False
     app_on, pet_on = bool(cfg["autorun_app"]), bool(cfg["autorun_pet"])
-    if app_on:
-        return True, False      # App autorun இருந்தா main window மட்டும்; pet அதுக்குள்ளயே இருக்கே
-    return False, pet_on        # App off, Pet on -> floating pet மட்டும்
+    if app_on and pet_on:
+        return True, False       # இரண்டும் ON -> main window மட்டும், pet duplicate காட்டாதே
+    return app_on or not pet_on, pet_on

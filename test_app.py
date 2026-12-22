@@ -96,7 +96,7 @@ sys.modules["winreg"] = types.SimpleNamespace(HKEY_CURRENT_USER=0, REG_SZ=1, Cre
     SetValueEx=lambda k, n, z, t, v: reg.__setitem__(n, v), DeleteValue=delete)
 real, sys.platform = sys.platform, "win32"
 c = app.Core(demo=True)
-for a, p, shown in ((True, False, (True, False)), (False, True, (False, True)), (True, True, (True, True)), (False, False, (True, False))):
+for a, p, shown in ((True, False, (True, False)), (False, True, (False, True)), (True, True, (True, False)), (False, False, (True, False))):
     c.autorun("app", a); c.autorun("pet", p)
     assert ("VelNanban" in reg) == (a or p), (a, p, reg)
     assert S.windows(S.load(), True) == shown and S.windows(S.load(), False) == (True, False)
