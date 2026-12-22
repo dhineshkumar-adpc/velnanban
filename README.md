@@ -43,3 +43,6 @@ App-ல் வலது பக்கம் App, Pet என்று தனித
 - 9:00 திற. 9:12-க்கு pre-open விலையை type செய். 9:15-ல் ஓப்பன் bias சொல்லும். 9:30 முதல் signal.
 - Window-ஐ மூடினால் pet வெளியே வரும். முழுவதும் மூட: tray icon → முழுவதும் மூடு.
 - 3 நிமிடம் keyboard/mouse தொடவில்லை என்றால், முக்கிய signal வரும்போது சத்தமாக கூப்பிடும்.
+
+## Free live data (Angel One)
+smartapi.angelone.in-ல் app உருவாக்கி, `%APPDATA%\VelNanban\angel.json`-ல் api_key, client_code, mpin, totp_secret நிரப்பி app-ஐ மறுபடி திற. இந்த file-ஐ யாருக்கும் அனுப்பாதே.

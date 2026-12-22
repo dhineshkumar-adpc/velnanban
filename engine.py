@@ -34,7 +34,21 @@ def to_5min(df, now):
     return bars[bars.index + pd.Timedelta(minutes=TF) <= now]   # closed candles mattum
 
 
+_memo = {}
+
+
 def indicators(b):
+    """Data மாறாவிட்டால் மறுபடி கணக்கிடாதே."""
+    key = hash((b.index.asi8.tobytes(), b[["Open", "High", "Low", "Close"]].to_numpy().tobytes()))
+    out = _memo.get(key)
+    if out is None:
+        if len(_memo) > 32:
+            _memo.clear()
+        out = _memo[key] = _indicators(b)
+    return out
+
+
+def _indicators(b):
     b = b.copy()
     prev = b.Close.shift()
     tr = pd.concat([b.High - b.Low, (b.High - prev).abs(), (b.Low - prev).abs()], axis=1).max(axis=1)
@@ -506,7 +520,11 @@ def state(name, raw, now):
                      text="Entry ஏற்கனவே ஆகிவிட்டது. புதிதாக நுழைய வேண்டாம்.")
             s["say"] = f"{who}. {side} டிரேட் ஓடுகிறது. ஸ்டாப் லாஸ் {p['sl']:.0f}."
         elif (ltp - p["entry"]) * p["side"] > 0:
-            s.update(title="விலை தாண்டிவிட்டது", text="துரத்தி வாங்க வேண்டாம்.")
+            if abs(ltp - p["entry"]) <= 0.25 * abs(p["entry"] - p["sl"]):
+                s.update(title="இப்போ டிரேட் எடுக்கலாம்", text=f"{side}: {p['entry']:,.1f} உடைந்தது. SL கண்டிப்பா போடு.")
+                s["say"] = f"{who}. இப்போ {side} எடுக்கலாம். ஸ்டாப் லாஸ் {p['sl']:.0f}. இலக்கு {p['target']:.0f}."
+            else:
+                s.update(title="விலை தாண்டிவிட்டது", text="துரத்தி வாங்க வேண்டாம்.")
             s["say"] = f"{who}. விலை தாண்டிவிட்டது. துரத்த வேண்டாம்."
         else:
             s.update(title=f"{side} டிரேட் வரப்போகிறது",
@@ -518,6 +536,16 @@ def state(name, raw, now):
         s["text"] = f"{FIRST_ENTRY:%H:%M} வரை சந்தையை கவனியுங்கள்."
     elif now.time() > LAST_ENTRY:
         s["text"] = "புதிய டிரேட் வேண்டாம்."
+    if not p and FIRST_ENTRY <= now.time() <= LAST_ENTRY:    # candle முடியும் முன் முன்னெச்சரிக்கை
+        bar, left = forming_candle(raw, now)
+        if bar is not None and 0 < left <= 240:
+            f = indicators(pd.concat([to_5min(raw, now)[list(bar.columns)].tail(220), bar]))
+            d, why, _ = setup_info(f, len(f) - 1)
+            if d:
+                side, word = ("கால்", "மேலே") if d == 1 else ("புட்", "கீழே")
+                s.update(kind="call" if d == 1 else "put", title=f"ரெடியா இரு: {side}",
+                         text=f"{why} உருவாகிறது. இன்னும் உறுதி இல்லை, இப்போ எடுக்காதே.")
+                s["say"] = f"ரெடியா இரு. {who}. {side} வாய்ப்பு உருவாகுது. இன்னும் உறுதி இல்லை. candle முடியட்டும்."
     if p:
         s["text"] += f"<br>{p['why']} · வலிமை {p['score']}/6"
     if losses >= MAX_LOSSES:

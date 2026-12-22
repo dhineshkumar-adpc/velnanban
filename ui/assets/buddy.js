@@ -62,7 +62,19 @@ setInterval(() => {   // கண் சிமிட்டல்
 document.addEventListener("click", e => { if (!e.target.closest("#buddy")) return;
   if (player) player.pause();            // pet-ஐ தொட்டால் பேச்சு நிற்கும்
   window.speechSynthesis?.cancel(); talking(false); act("jump"); });
+function ear(mode) {      // கேட்கிறது / யோசிக்கிறது indicator
+  let el = $("ear");
+  if (!el) {
+    document.head.insertAdjacentHTML("beforeend", "<style>#ear{font-weight:700;text-align:center;border-radius:20px;padding:4px;color:#111;animation:pulse .8s infinite alternate}#ear[hidden]{display:none}@keyframes pulse{to{opacity:.5}}</style>");
+    $("buddy").insertAdjacentHTML("beforebegin", '<div id="ear" hidden></div>');
+    el = $("ear");
+  }
+  el.hidden = !mode;
+  el.textContent = mode === "listen" ? "🎙 கேட்கிறேன்..." : "🤔 யோசிக்கிறேன்...";
+  el.style.background = mode === "listen" ? "#22d37f" : "#f5b81f";
+}
 function buddy(state, role) {
+  ear(state.ear);
   const m = state.msg;
   if (m.id === lastMsg) return;
   lastMsg = m.id;

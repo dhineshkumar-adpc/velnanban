@@ -22,6 +22,8 @@ def idle_seconds():
 def line(s, name):
     """engine நிலை -> (emotion, பேச்சு, அவசரமா). பேச வேண்டாம் என்றால் None."""
     who, t, lv = E.NAMES[s["name"]], s["title"], s["levels"]
+    if "ரெடியா" in t or "எடுக்கலாம்" in t:
+        return ("alert", s["say"], True)
     if "வரப்போகிறது" in t:
         side = "கால்" if s["kind"] == "call" else "புட்"
         where = "மேலே" if s["kind"] == "call" else "கீழே"
@@ -38,7 +40,7 @@ def line(s, name):
     if "ஓடுகிறது" in t:
         return ("calm", f"{who} ட்ரேட் ஓடுது. ஸ்டாப் லாஸ் {lv[1]:.0f} மறக்காத.", False)
     if "பழையது" in t:
-        return ("sad", "டேய், data லேட்டா வருது. இப்போ ட்ரேட் எடுக்காத.", False)
+        return ("sad", "டேய், data லேட்டா வருது. இப்போ ட்ரேட் எடுக்காத.", True)
     return None
 
 

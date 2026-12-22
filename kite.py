@@ -3,6 +3,7 @@ import datetime as dt, json, os, time
 from pathlib import Path
 import pandas as pd
 import engine as E
+import angel as N
 
 DIR = Path(os.environ.get("APPDATA", Path.home())) / "VelNanban"
 KEYS, SESSION = DIR / "kite.json", DIR / "kite_session.json"
@@ -107,4 +108,16 @@ def fetch(ticker):
             return df, "Kite"
         except Exception:
             pass
-    return _cached(("yahoo", ticker), YAHOO_SEC, lambda: E.fetch(ticker)), "Yahoo (delay)"
+    note, k = "", N.keys(DIR) if ticker in N.TOKENS else None
+    if k:
+        try:
+            df = _cached(("angel", ticker), HISTORY_SEC, lambda: N.history(k, ticker))
+            now = dt.datetime.now(E.IST)
+            if now.weekday() < 5 and dt.time(9, 15) <= now.time() < dt.time(15, 30):
+                price = _cached(("angel-ltp", ticker), 1, lambda: N.ltp(k, ticker))
+                df = add_tick(df, price, now)
+                _cache[("angel", ticker)] = (_cache[("angel", ticker)][0], df)
+            return df, "Angel One (live)"
+        except Exception as ex:
+            note = f" · Angel fail: {str(ex)[:60]}"
+    return _cached(("yahoo", ticker), YAHOO_SEC, lambda: E.fetch(ticker)), "Yahoo (delay)" + note

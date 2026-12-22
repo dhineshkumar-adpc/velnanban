@@ -21,7 +21,19 @@ def advice(b, day):
     levels = [prev.High.max(), prev.Low.min(), pivot, 2 * pivot - prev.Low.min(), 2 * pivot - prev.High.max(),
               today.High.max(), today.Low.min()]
     above, below = [x for x in levels if x > price], [x for x in levels if x < price]
-    return dict(bias=bias, score=score, rsi=round(float(rsi)),
+    sup = round(float(max(below))) if below else None
+    res = round(float(min(above))) if above else None
+    trend = "ஏற்றம்" if fast > slow else "இறக்கம்"
+    force = "அதிகமா வாங்கியாச்சு, துரத்தாதே" if rsi > 70 else "அதிகமா வித்தாச்சு, துரத்தாதே" if rsi < 30 else \
+        "வாங்குவோர் பலம்" if rsi > 55 else "விற்போர் பலம்" if rsi < 45 else "momentum இல்லை"
+    if score >= 5:
+        do = f"{res or 'today high'} உடைந்தால் அல்லது pullback-ல் CALL setup பார்."
+    elif score <= -5:
+        do = f"{sup or 'today low'} உடைந்தால் அல்லது pullback-ல் PUT setup பார்."
+    else:
+        do = f"{sup or '—'} - {res or '—'} நடுவில் trade வேண்டாம்."
+    plan = f"Trend: {trend}. Momentum: {force}. Plan: {do}"
+    return dict(plan=plan, bias=bias, score=score, rsi=round(float(rsi)),
                 support=round(float(max(below))) if below else None,
                 resist=round(float(min(above))) if above else None,
                 checks=[[n, int(v)] for n, v in checks])

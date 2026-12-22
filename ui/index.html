@@ -141,7 +141,7 @@ function draw(s) {
   const a = x.title === "Data பழையது" ? null : x.adv;
   $("dot").style.left = (a ? 50 + a.score * 7 : 50) + "%";
   $("abias").textContent = a ? a.bias : "Data போதவில்லை";
-  $("adetail").textContent = a ? `RSI ${a.rsi} · Support ${a.support ?? "—"} · Resistance ${a.resist ?? "—"} · ` + a.checks.map(([n, v]) => n + (v > 0 ? " ▲" : v < 0 ? " ▼" : " •")).join("  ") : "";
+  $("adetail").textContent = a ? `${a.plan} · RSI ${a.rsi} · Support ${a.support ?? "—"} · Resistance ${a.resist ?? "—"} · ` + a.checks.map(([n, v]) => n + (v > 0 ? " ▲" : v < 0 ? " ▼" : " •")).join("  ") : "";
   chart(x.candles, x.signals);
   $("signals").innerHTML = x.signals.length ? x.signals.slice().reverse().map(q => `<div class="${q.side > 0 ? "call" : "put"}">${q.time} candle · ${q.side > 0 ? "CALL ▲" : "PUT ▼"} ${fmt(q.entry)} ${q.side > 0 ? "மேலே" : "கீழே"} · ${q.why} · ${q.score}/6</div>`).join("") : '<div class="mut">இன்னும் இல்லை</div>';
 }

@@ -20,7 +20,8 @@ TONE = {"happy": ("+12%", "+12Hz"), "alert": ("+10%", "+6Hz"), "angry": ("+8%", 
         "sad": ("-10%", "-8Hz"), "love": ("-2%", "+6Hz")}
 SAY = {"RSI": "ஆர் எஸ் ஐ", "SL": "ஸ்டாப் லாஸ்", "50 MA": "ஐம்பது எம் ஏ", "Support": "சப்போர்ட்",
        "support": "சப்போர்ட்", "resistance": "ரெசிஸ்டன்ஸ்", "Resistance": "ரெசிஸ்டன்ஸ்", "pre-open": "ப்ரீ ஓப்பன்",
-       "candle": "கேண்டில்", "pattern": "பேட்டர்ன்"}
+       "candle": "கேண்டில்", "CALL": "கால்", "PUT": "புட்", "Entry": "என்ட்ரி", "Supertrend": "சூப்பர் டிரெண்ட்",
+       "Breakout": "பிரேக் அவுட்", "Scalp": "ஸ்கால்ப்", "pattern": "பேட்டர்ன்"}
 
 
 def speakable(text):
@@ -50,6 +51,7 @@ class Core:
         self.queue, self.background = [], False
         self.pending, self.mood, self.asking, self.recent = [], "calm", False, {}
         self.quiet_since = time.time()
+        self.ear = ""
 
     def now(self):
         return self.demo.now() if self.demo else dt.datetime.now(E.IST)
@@ -79,10 +81,11 @@ class Core:
         """ஒரு சுற்றில் வந்த எல்லா பேச்சையும் ஒரே செய்தியாக சொல்."""
         if not self.queue:
             return
-        items, self.queue = self.queue, []
+        ordered = sorted(self.queue, key=lambda q: not q[2])     # அவசரம் முதலில்; எதுவும் தொலையாது
+        items, self.queue = ordered[:3], ordered[3:]
         urgent = any(u for *_, u in items)
         mood = next((m for m, _, u in items if u), items[0][0])
-        text = B.casual(mood, " ".join(t for _, t, _ in items[:3]))
+        text = B.casual(mood, " ".join(t for _, t, _ in items))
         self.quiet_since = time.time()
         if urgent and B.idle_seconds() > 180:
             mood, text = "angry", f"டேய் {self.name}! எங்கடா போன? சீக்கிரம் வா! " + text
@@ -143,6 +146,8 @@ class Core:
                     item.update(trades=trades, losses=int(losses), wins=int(trades - losses - bool(pos)))
                     item["candles"] = [[f"{t:%H:%M}", num(r.Open), num(r.High), num(r.Low), num(r.Close),
                                         num(r.ma50), num(r.st), num(r.sar)] for t, r in b.iloc[-60:].iterrows()]
+                if len(raw):
+                    item["note"] += f" · கடைசி data {raw.index[-1]:%H:%M}"
                 out.append(item)
                 if speak and market:
                     if o := B.opening_line(now, label, raw, self.done):
@@ -211,6 +216,7 @@ class Core:
         try:
             import numpy as np, sounddevice as sd, speech_recognition as sr
             self.hush.clear()
+            self.ear = "listen"
             start_id, chunks, noise, speaking, quiet = self.msg["id"], [], [], False, 0
             with sd.InputStream(samplerate=16000, channels=1, dtype="int16", blocksize=1600) as mic:
                 for n in range(200):                      # அதிகபட்சம் 20 வினாடி
@@ -235,6 +241,7 @@ class Core:
                             return ""
             if not speaking:
                 return ""
+            self.ear = "think"
             try:
                 audio = sr.AudioData(np.concatenate(chunks).tobytes(), 16000, 2)
                 text = sr.Recognizer().recognize_google(audio, language="ta-IN")
@@ -245,6 +252,7 @@ class Core:
             self.chat(text)
             return text
         finally:
+            self.ear = ""
             self.mic.release()
 
     def source_choice(self, name):
@@ -372,7 +380,7 @@ class Core:
 
     def snapshot(self):
         with self.lock:
-            s = dict(user=self.name, mode=self.mode, front=self.front, demo=bool(self.demo), msg=self.msg,
+            s = dict(user=self.name, mode=self.mode, front=self.front, demo=bool(self.demo), msg=self.msg, ear=self.ear,
                      indexes=self.indexes, updated=self.updated, error=self.error,
                      source="kite" if K.enabled else "yahoo", stocks=list(self.cfg["stocks"]),
                      autorun=dict(app=self.cfg["autorun_app"], pet=self.cfg["autorun_pet"]),
@@ -518,14 +526,14 @@ def main():
         webbrowser.open(login_url)
     os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--autoplay-policy=no-user-gesture-required"
     import webview, pystray
-    from PIL import Image, ImageDraw
+    from PIL import Image
     url = f"http://127.0.0.1:{PORT}"
     show_main, show_pet = S.windows(core.cfg, "--startup" in sys.argv)
     core.front = "main" if show_main else "pet"
     win = webview.create_window("வேல் நண்பன்", url, width=1280, height=780, min_size=(900, 600), background_color="#0a0b0d",
                                 hidden=not show_main)
     pet = webview.create_window("Pet", url + "/pet", width=300, height=340, x=40, y=60, frameless=True,
-                                on_top=True, easy_drag=True, hidden=not show_pet, background_color="#111216")
+                                on_top=True, easy_drag=True, hidden=not show_pet, transparent=True)
     quitting = threading.Event()
 
     def show():
@@ -548,10 +556,7 @@ def main():
         pet.destroy()
         win.destroy()
 
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.polygon([(32, 2), (50, 26), (32, 44), (14, 26)], fill="#f5b81f")
-    d.rectangle([29, 40, 35, 63], fill="#f5b81f")
+    img = Image.open(ROOT / "ui" / "assets" / "icon.ico")
     tray = pystray.Icon("vel", img, "வேல் நண்பன்", pystray.Menu(
         pystray.MenuItem("திற", lambda *_: show(), default=True),
         pystray.MenuItem("முழுவதும் மூடு", quit_app)))

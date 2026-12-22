@@ -7,6 +7,8 @@ PrivilegesRequired=lowest
 OutputDir=installer
 OutputBaseFilename=VelNanban-Setup
 UninstallDisplayName=Vel Nanban
+SetupIconFile=ui\assets\icon.ico
+UninstallDisplayIcon={app}\VelNanban.exe
 [Files]
 Source: "dist\VelNanban\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
