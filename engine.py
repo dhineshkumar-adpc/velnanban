@@ -549,7 +549,7 @@ def state(name, raw, now):
                          text=f"{why} உருவாகிறது. இன்னும் உறுதி இல்லை, இப்போ எடுக்காதே.")
                 s["say"] = f"ரெடியா இரு. {who}. {side} வாய்ப்பு உருவாகுது. இன்னும் உறுதி இல்லை. candle முடியட்டும்."
     if p:
-        s["text"] += f"<br>{p['why']} · வலிமை {p['score']}/6"
+        s["text"] += f" · {p['why']} · வலிமை {p['score']}/6"
     if losses >= MAX_LOSSES:
         s["note"] += f" · இன்று {losses} ஸ்டாப் லாஸ் — கவனம்"
     if last.startswith("EXIT"):

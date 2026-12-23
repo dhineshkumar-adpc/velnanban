@@ -3,7 +3,7 @@ import json, urllib.error, urllib.request
 from pathlib import Path
 import startup
 
-VERSION = "v7"
+VERSION = "v8"
 MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash")   # ஒன்று இல்லையென்றால் அடுத்தது
 state = ""                  # கடைசி AI முயற்சி: "" / "OK" / பிரச்சனை
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"

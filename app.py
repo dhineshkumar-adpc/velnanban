@@ -9,6 +9,7 @@ import analysis as A
 import startup as S
 import lock as L
 import ai
+import keys
 import petwin
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
@@ -481,6 +482,13 @@ def serve(core, port=PORT):
                     return reply(core.set_password(str(d["password"])[:65], str(d.get("old", ""))[:64]))
                 if p == "/api/password/remove":
                     return reply(core.remove_password(str(d["old"])[:64]))
+                if p == "/api/keys":
+                    note, kind = "", d.get("kind")
+                    if kind in keys.FIELDS:
+                        note = keys.save(kind, d.get("values") or {})
+                        if kind == "kite" and not note:
+                            note = core.source_choice("kite")
+                    return reply(dict(note=note, status=keys.status()))
                 if p == "/api/stock/add":
                     return reply(dict(note=core.add_stock(str(d["symbol"])[:30], str(d["exchange"]))))
                 if p == "/api/stock/remove":
