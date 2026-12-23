@@ -67,7 +67,7 @@ button:hover{border-color:#e6c36a}button.on{background:linear-gradient(135deg,#f
 <div class="lv"><button id="pwsave">Enable</button><button type="button" id="pwoff">Off</button><button type="button" id="locknow">🔒 Lock</button></div>
 <div class="mut" id="pwnote"></div></form>
 <div class="card"><b>Data</b><select id="src" style="width:100%;margin-top:8px"><option value="yahoo">Free (Yahoo, delay)</option><option value="kite">Zerodha Kite (live)</option></select><div class="mut" id="snote"></div></div>
-<form class="card" id="talk"><b>என்கிட்ட பேசு</b><div class="lv"><input id="tx" maxlength="200" required placeholder="market eppadi irukku?" style="width:100%"><button>➤</button></div><button type="button" id="mic" style="margin-top:8px;width:100%">🎤 பேசு</button><div class="mut" id="heard"></div></form>
+<form class="card" id="talk"><b>என்கிட்ட பேசு</b><div class="lv"><input id="tx" maxlength="200" required placeholder="market eppadi irukku?" style="width:100%"><button>➤</button></div><button type="button" id="mic" style="margin-top:8px;width:100%">🎤 பேசு</button><div class="mut" id="heard"></div><div class="mut" id="aiver"></div></form>
 <div class="mut" id="err"></div></div>
 <script>const TOKEN="__TOKEN__";</script><script src="/assets/buddy.js"></script>
 <script>
@@ -115,6 +115,7 @@ function chart(c, sig) {
 }
 function draw(s) {
   last = s; buddy(s, "main");
+  $("aiver").textContent = s.ai || "";
   $("lockscreen").hidden = !s.locked;
   if (s.locked && !wasLocked) { $("pw").value = ""; $("locknote").textContent = ""; setTimeout(() => $("pw").focus(), 50); }
   wasLocked = s.locked;

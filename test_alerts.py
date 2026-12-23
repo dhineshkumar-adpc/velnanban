@@ -52,7 +52,7 @@ print("ALERTS OK")
 # Gemini: key இருந்தால் AI பதில், இல்லையென்றால் / தவறினால் பழைய பதில் (network இல்லாமல் test)
 import io, json, urllib.request, urllib.error, ai
 ai.LOCAL = startup.FILE.parent / "none.txt"
-assert ai.chat("yaaru nee", "x", [card], ("calm", "old")) == ("calm", "old")
+assert ai.chat("yaaru nee", "x", [card], ("calm", "old"))[1].startswith("AI key")
 (startup.FILE.parent / "gemini.txt").write_text("\ufeffTESTKEY\n", encoding="utf-8")
 seen = []
 def fake(req, timeout):
@@ -66,3 +66,13 @@ def limit(req, timeout):
 urllib.request.urlopen = limit
 assert "limit" in ai.chat("hi", "x", [card], ("calm", "old"))[1]
 print("AI OK")
+# முதல் model இல்லையென்றால் அடுத்தது
+tried = []
+def gone(req, timeout):
+    tried.append(req.full_url)
+    if len(tried) == 1:
+        raise urllib.error.HTTPError(req.full_url, 404, "", None, None)
+    return fake(req, timeout)
+urllib.request.urlopen = gone
+assert ai.chat("hi", "x", [card], ("calm", "old"), dict(mode="start"))[1] == "சொல்லு மச்சான்" and len(tried) == 2 and ai.state == "OK"
+print("FALLBACK OK")

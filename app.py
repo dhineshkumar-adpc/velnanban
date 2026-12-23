@@ -207,7 +207,10 @@ class Core:
                 self.ask("விலை எடுக்க முடியலடா. இன்னொரு தடவை சொல்லு.")
             self.flush()
             return
-        mood, reply = ai.chat(text, self.name, self.indexes, B.chat(text, self.name, self.indexes))
+        mood, reply = ai.chat(text, self.name, self.indexes, B.chat(text, self.name, self.indexes), dict(
+            time=f"{self.now():%d/%m %A %H:%M}", mode=self.mode, data_source="kite" if K.enabled else "yahoo (delay)",
+            updated=self.updated, error=self.error, stocks=list(self.cfg["stocks"]), demo=bool(self.demo),
+            autorun_app=self.cfg["autorun_app"], autorun_pet=self.cfg["autorun_pet"], last_message=self.msg["text"]))
         self.say(mood, reply)
         self.flush()
 
@@ -390,7 +393,8 @@ class Core:
                      indexes=self.indexes, updated=self.updated, error=self.error,
                      source="kite" if K.enabled else "yahoo", stocks=list(self.cfg["stocks"]),
                      autorun=dict(app=self.cfg["autorun_app"], pet=self.cfg["autorun_pet"]),
-                     locked=self.locked, haslock=bool(self.cfg["lock"]))
+                     locked=self.locked, haslock=bool(self.cfg["lock"]),
+                     ai=f"{ai.VERSION} · AI: " + (ai.state or ("ready" if ai.key() else "key இல்லை")))
         if s["locked"]:             # pet-க்கு பேச்சு மட்டும்
             s.update(indexes=[], stocks=[], error="")
         return s

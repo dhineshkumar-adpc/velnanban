@@ -3,7 +3,9 @@ import json, urllib.error, urllib.request
 from pathlib import Path
 import startup
 
-MODEL = "gemini-3.5-flash-lite"
+VERSION = "v7"
+MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash")   # ஒன்று இல்லையென்றால் அடுத்தது
+state = ""                  # கடைசி AI முயற்சி: "" / "OK" / பிரச்சனை
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 LOCAL = Path(__file__).with_name("gemini.txt")     # .gitignore-ல் உள்ளது
 history = []                # கடைசி சில பேச்சு: "அப்புறம்?" போன்ற கேள்வி புரிய
@@ -20,25 +22,32 @@ def key():
 
 
 def context(indexes):
-    keep = ("name", "price", "change", "title", "text", "levels", "trades", "wins", "losses", "adv", "note")
+    keep = ("name", "price", "change", "title", "text", "lines", "levels", "trades", "wins", "losses", "adv", "note")
     return json.dumps([{k: i.get(k) for k in keep} for i in indexes], ensure_ascii=False, default=float)
 
 
-def reply(text, name, indexes, api_key):
+def reply(text, name, indexes, api_key, info=None):
     rules = (f"நீ 'வேல் நண்பன்', {name}-ன் நெருங்கிய நண்பன். எப்போதும் casual பேச்சுத் தமிழில், தமிழ் எழுத்தில் பேசு "
              "(மச்சான், டா). Tanglish, English-ல் கேட்டாலும், எப்படி கேட்டாலும், எதைப் பற்றி கேட்டாலும் பதில் சொல். "
              "இது குரலில் படிக்கப்படும்: 1 முதல் 3 சிறு வாக்கியம், markdown, emoji, பட்டியல் வேண்டாம். "
              "Market எண்களை கீழே உள்ள APP DATA-வில் இருந்து மட்டும் சொல்; levels = [entry, stop loss, target]. "
              "Data-வில் இல்லாத எண்ணை ஊகிக்காதே, 'data இல்ல' என்று சொல். title 'Data பழையது' அல்லது "
              "'இன்னும் வரவில்லை' என்றால் அது live இல்லை என்று சொல். லாபம் உறுதி என்று சொல்லாதே. "
-             "App data-வில் இல்லாத இன்றைய செய்தி உனக்குத் தெரியாது.\nAPP DATA: " + context(indexes))
+             "App data-வில் இல்லாத இன்றைய செய்தி உனக்குத் தெரியாது. கேட்ட கேள்விக்கு நேரடியாக பதில் சொல்.\n"
+             "APP INFO: " + json.dumps(info or {}, ensure_ascii=False, default=str) + "\nAPP DATA: " + context(indexes))
     turn = {"role": "user", "parts": [{"text": text[:500]}]}
     body = {"systemInstruction": {"parts": [{"text": rules}]}, "contents": history[-8:] + [turn],
             "generationConfig": {"maxOutputTokens": 800}}
-    req = urllib.request.Request(URL.format(MODEL), json.dumps(body).encode(),
-                                 {"Content-Type": "application/json", "x-goog-api-key": api_key})
-    with urllib.request.urlopen(req, timeout=12) as r:
-        parts = json.load(r)["candidates"][0]["content"]["parts"]
+    for n, model in enumerate(MODELS):
+        req = urllib.request.Request(URL.format(model), json.dumps(body).encode(),
+                                     {"Content-Type": "application/json", "x-goog-api-key": api_key})
+        try:
+            with urllib.request.urlopen(req, timeout=12) as r:
+                parts = json.load(r)["candidates"][0]["content"]["parts"]
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (404, 429, 500, 503) or n == len(MODELS) - 1:
+                raise
     out = " ".join(p.get("text", "") for p in parts if not p.get("thought")).replace("*", "").strip()
     if not out:
         raise ValueError("empty reply")
@@ -47,18 +56,23 @@ def reply(text, name, indexes, api_key):
     return out
 
 
-def chat(text, name, indexes, fallback):
-    """fallback = (mood, reply) பழைய keyword பதில்; key இல்லை / AI தவறினால் அதுவே."""
+def chat(text, name, indexes, fallback, info=None):
+    """fallback = (mood, reply) பழைய keyword பதில்; key இல்லை / AI தவறினால் அதுவே, காரணத்துடன்."""
+    global state
     api_key = key()
     if not api_key:
-        return fallback
+        state = "key இல்லை"
+        return fallback[0], f"AI key இல்லடா. {fallback[1]}"
     try:
-        return fallback[0], reply(text, name, indexes, api_key)
+        out = reply(text, name, indexes, api_key, info)
+        state = "OK"
+        return fallback[0], out
     except urllib.error.HTTPError as e:
-        why = {429: "free limit தீர்ந்தது", 400: "key சரியா பாரு", 403: "key சரியா பாரு"}.get(e.code, f"error {e.code}")
+        state = {429: "free limit தீர்ந்தது", 400: "key சரியா பாரு", 401: "key சரியா பாரு",
+                 403: "key சரியா பாரு"}.get(e.code, f"error {e.code}")
     except Exception:
-        why = "net / பதில் பிரச்சனை"
-    return fallback[0], f"AI கிடைக்கல, {why}. {fallback[1]}"
+        state = "net / பதில் பிரச்சனை"
+    return fallback[0], f"AI கிடைக்கல, {state}. {fallback[1]}"
 
 
 if __name__ == "__main__":          # check-gemini.bat: key வேலை செய்கிறதா
