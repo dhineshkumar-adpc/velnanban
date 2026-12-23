@@ -8,6 +8,7 @@ import kite as K
 import analysis as A
 import startup as S
 import lock as L
+import ai
 import petwin
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
@@ -206,7 +207,7 @@ class Core:
                 self.ask("விலை எடுக்க முடியலடா. இன்னொரு தடவை சொல்லு.")
             self.flush()
             return
-        mood, reply = B.chat(text, self.name, self.indexes)
+        mood, reply = ai.chat(text, self.name, self.indexes, B.chat(text, self.name, self.indexes))
         self.say(mood, reply)
         self.flush()
 

@@ -48,3 +48,21 @@ c.step(); c.step()
 E.replay = keep
 assert sum("இனி ட்ரேட் எடுக்காம" in t for t in said) == 2, said      # NIFTY, SENSEX தலா ஒன்று
 print("ALERTS OK")
+
+# Gemini: key இருந்தால் AI பதில், இல்லையென்றால் / தவறினால் பழைய பதில் (network இல்லாமல் test)
+import io, json, urllib.request, urllib.error, ai
+ai.LOCAL = startup.FILE.parent / "none.txt"
+assert ai.chat("yaaru nee", "x", [card], ("calm", "old")) == ("calm", "old")
+(startup.FILE.parent / "gemini.txt").write_text("\ufeffTESTKEY\n", encoding="utf-8")
+seen = []
+def fake(req, timeout):
+    seen.append(req)
+    return io.BytesIO(json.dumps({"candidates": [{"content": {"parts": [{"text": "சொல்லு **மச்சான்**"}]}}]}).encode())
+urllib.request.urlopen = fake
+assert ai.chat("yaaru nee", "x", [card], ("calm", "old")) == ("calm", "சொல்லு மச்சான்")
+assert seen[0].get_header("X-goog-api-key") == "TESTKEY" and "25000" in seen[0].data.decode()
+def limit(req, timeout):
+    raise urllib.error.HTTPError(req.full_url, 429, "", None, None)
+urllib.request.urlopen = limit
+assert "limit" in ai.chat("hi", "x", [card], ("calm", "old"))[1]
+print("AI OK")
