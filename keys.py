@@ -61,3 +61,39 @@ def save(kind, values):
     K.client = None
     K.SESSION.unlink(missing_ok=True)
     return ""                                               # Kite: அடுத்து browser login
+
+
+# Settings tab: app.py இதை page-ல் சேர்க்கும் (ui/index.html-ஐ நம்பாது)
+PANEL = r"""
+<style>#cfgbtn{position:fixed;left:12px;bottom:12px;width:175px;z-index:5;background:#f5b81f;color:#111;font-weight:700}
+#cfg{position:fixed;inset:0;z-index:6;background:#000b;display:flex;align-items:center;justify-content:center}#cfg[hidden],#cfg form[hidden]{display:none}
+#cfg>div{width:380px;max-width:94vw;max-height:94vh;overflow:auto;background:#111628;border:1px solid #c9a24a;border-radius:14px;padding:16px}
+#cfg input,#cfg form button{display:block;width:100%;margin-top:8px}#cfg .tabs{display:flex;gap:6px;margin:10px 0}#cfg .tabs button{flex:1}#cfg .on{border-color:#f5b81f;color:#111;font-weight:700}</style>
+<button type="button" id="cfgbtn">⚙ Settings · v9</button>
+<div id="cfg" hidden><div><div style="display:flex;justify-content:space-between;align-items:center"><b>Connect settings</b><button type="button" id="cfgx">✕</button></div>
+<div class="tabs"><button type="button" data-tab="angel">Angel One</button><button type="button" data-tab="kite">Kite</button><button type="button" data-tab="gemini">Gemini AI</button></div>
+<div class="mut" id="cfgst"></div>
+<form data-kind="angel" hidden><input type="password" name="api_key" placeholder="API key" autocomplete="new-password"><input type="text" name="client_code" placeholder="Client ID" autocomplete="new-password"><input type="password" name="mpin" placeholder="MPIN" autocomplete="new-password"><input type="password" name="totp_secret" placeholder="TOTP secret (QR கீழே உள்ள நீள key)" autocomplete="new-password"><div class="mut">smartapi.angelone.in. Save ஆனதை மாற்ற அந்த box மட்டும் நிரப்பு.</div><button>Save &amp; Connect</button></form><form data-kind="kite" hidden><input type="password" name="api_key" placeholder="API key" autocomplete="new-password"><input type="password" name="api_secret" placeholder="API secret" autocomplete="new-password"><div class="mut">Live data-க்கு ₹500/மாதம் plan. Redirect URL: <span id="cfgurl"></span></div><button>Save &amp; Connect</button></form><form data-kind="gemini" hidden><input type="password" name="api_key" placeholder="API key" autocomplete="new-password"><div class="mut">aistudio.google.com/api-keys</div><button>Save &amp; Connect</button></form><div class="mut" id="cfgnote" style="margin-top:8px"></div></div></div>
+<script>(() => {
+const el = id => document.getElementById(id), forms = [...document.querySelectorAll("#cfg form")];
+let tab = "angel", status = {};
+const show = () => {
+  forms.forEach(f => f.hidden = f.dataset.kind !== tab);
+  document.querySelectorAll("#cfg [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  el("cfgst").textContent = status[tab] || "";
+};
+const call = async body => {
+  const r = await (await post("/api/keys", body)).json();
+  status = r.status; show(); return r.note;
+};
+el("cfgbtn").onclick = () => { el("cfg").hidden = false; el("cfgnote").textContent = ""; show(); call({}).catch(() => el("cfgnote").textContent = "App lock-ல் இருக்கு. முதல்ல திற."); };
+el("cfgx").onclick = () => el("cfg").hidden = true;
+document.querySelectorAll("#cfg [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; el("cfgnote").textContent = ""; show(); });
+el("cfgurl").textContent = location.origin + "/kite";
+forms.forEach(f => f.onsubmit = async e => {
+  e.preventDefault(); el("cfgnote").textContent = "Connect பண்றேன்...";
+  try { el("cfgnote").textContent = await call({kind: f.dataset.kind, values: Object.fromEntries(new FormData(f))}); f.reset(); }
+  catch { el("cfgnote").textContent = "ஆகலை. App lock-ல் இருக்கா பாரு."; }
+});
+})();</script>
+"""

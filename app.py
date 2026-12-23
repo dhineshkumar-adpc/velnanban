@@ -449,6 +449,8 @@ def serve(core, port=PORT):
                 return self.send(200, json.dumps(core.snapshot()).encode())
             if path in ("/", "/pet"):
                 page = (ROOT / "ui" / ("pet.html" if path == "/pet" else "index.html")).read_text(encoding="utf-8")
+                if path == "/":
+                    page = page.replace("</body>", keys.PANEL + "</body>") if "</body>" in page else page + keys.PANEL
                 return self.send(200, page.replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
             base = {"/audio/": AUDIO, "/assets/": ROOT / "ui" / "assets"}
             for prefix, folder in base.items():
